@@ -205,7 +205,8 @@ vistas.explorador = {
       $(k === 0 ? "x-titulo-a" : "x-titulo-b").textContent = `${sujeto} · ${C.NOMBRE_DISENO[estado.diseno]} · ${repr === "puntos" ? `${C.formatoNumero(idx.length)} áreas` : "celdas de 0,5°"}`;
     }
     const tituloLeyenda = repr === "puntos" ? nombreVar : `${{ obs: "Media de medianas observadas", pred: "Media de predicciones", abs: "RMSE", signo: "Sesgo medio" }[variable]} por celda`;
-    const notaLeyenda = [variable === "signo" ? "Negativo: subestima. Positivo: sobreestima." : "", repr === "celdas" ? `Blanco con borde gris: menos de ${N_MIN} áreas. Celdas de 0,5° = agregación analítica, no límites administrativos.` : "", "Misma escala para ambos modelos."].filter(Boolean).join(" ");
+    const notaLeyenda = [variable === "signo" ? "Negativo: subestima. Positivo: sobreestima." : "",
+      repr === "puntos" ? (variable === "signo" ? "Donde los puntos se superponen, los errores mayores se dibujan encima." : "Donde los puntos se superponen, los valores mayores se dibujan encima.") : "", repr === "celdas" ? `Blanco con borde gris: menos de ${N_MIN} áreas. Celdas de 0,5° = agregación analítica, no límites administrativos.` : "", "Misma escala para ambos modelos."].filter(Boolean).join(" ");
     $("x-leyenda").innerHTML = E.leyendaHTML(escala, `${tituloLeyenda} (USD de 1990)`, miles, notaLeyenda);
     let html = kpisHTML(C.metricas(D.obs, C.prediccion(D, estado.diseno, estado.modeloA), idx), `Modelo A · ${C.NOMBRE_MODELO[estado.modeloA]}`);
     if (comparar) html += kpisHTML(C.metricas(D.obs, C.prediccion(D, estado.diseno, estado.modeloB), idx), `Modelo B · ${C.NOMBRE_MODELO[estado.modeloB]}`);
@@ -335,7 +336,7 @@ vistas.validacion = {
       const { capa, celdas } = this.m[d];
       const f = C.folds(D, d);
       if (sel === "todos") {
-        capa.establecer(this.todas, (i) => f[i] - 1, E.FOLDS);
+        capa.establecer(this.todas, (i) => f[i] - 1, E.FOLDS, null, { mezclar: true });
         celdas.limpiar();
       } else {
         const k = +sel;

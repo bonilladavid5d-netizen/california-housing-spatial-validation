@@ -50,8 +50,9 @@ export const CapaPuntos = L.Layer.extend({
     mapa.off("click", this._alClic, this);
   },
   /** idx: áreas a dibujar; clase(i): índice de color; colores: paleta; ordenClases: orden de dibujo (lo último queda encima). */
-  establecer(idx, clase, colores, ordenClases = null) {
-    this._idx = idx; this._clase = clase; this._colores = colores; this._ordenClases = ordenClases;
+  // mezclar: dibuja en el orden de idx (sin agrupar por color) para que ninguna categoría tape a las demás.
+  establecer(idx, clase, colores, ordenClases = null, { mezclar = false } = {}) {
+    this._idx = idx; this._clase = clase; this._colores = colores; this._ordenClases = ordenClases; this._mezclar = mezclar;
     if (this._mapa) this._redibujar();
   },
   alPasar(fn) { this._fnPasar = fn; return this; },
@@ -85,6 +86,17 @@ export const CapaPuntos = L.Layer.extend({
       const clave = `${Math.floor(p.x / celdaPx)},${Math.floor(p.y / celdaPx)}`;
       if (!rejilla.has(clave)) rejilla.set(clave, []);
       rejilla.get(clave).push(j);
+    }
+    if (this._mezclar) {
+      ctx.globalAlpha = 0.88;
+      for (let j = 0; j < this._idx.length; j++) {
+        if (xs[j] < -r || ys[j] < -r || xs[j] > tam.x + r || ys[j] > tam.y + r) continue;
+        ctx.fillStyle = this._colores[this._clase(this._idx[j])];
+        ctx.beginPath(); ctx.arc(xs[j], ys[j], r, 0, 2 * Math.PI); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      this._xs = xs; this._ys = ys; this._rejilla = rejilla; this._celdaPx = celdaPx;
+      return;
     }
     const orden = this._ordenClases ?? [...Array(k).keys()];
     for (const cl of orden) {

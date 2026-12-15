@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>California Housing | Inteligencia espacial y riesgo predictivo</title>
+<meta name="description" content="Dashboard interactivo: cómo cambia el error de modelos predictivos del valor de la vivienda (California, censo 1990) al evaluar áreas alejadas del entrenamiento.">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header class="cabecera">
+  <div class="cabecera-texto">
+    <p class="sobretitulo">Caso de analítica espacial · Censo de EE. UU., 1990</p>
+    <h1>California Housing <span class="sep">|</span> Inteligencia espacial y riesgo predictivo</h1>
+    <p class="autores">Andrés Gualdrón · David Bonilla · Luisa Perdomo · <a href="https://github.com/bonilladavid5d-netizen/california-housing-spatial-validation">Repositorio y metodología</a></p>
+  </div>
+  <nav class="pestanas" role="tablist" aria-label="Vistas">
+    <button role="tab" data-vista="explorador" aria-selected="true">Explorador</button>
+    <button role="tab" data-vista="laboratorio" aria-selected="false">Desempeño de modelos</button>
+    <button role="tab" data-vista="validacion" aria-selected="false">Validación espacial</button>
+    <button role="tab" data-vista="riesgo" aria-selected="false">Riesgo y error</button>
+  </nav>
+</header>
+
+<section class="intro" id="intro">
+  <details open>
+    <summary>Qué muestra este tablero y cómo leerlo</summary>
+    <div class="intro-cuerpo">
+      <p>Cada punto es un <strong>área censal</strong> (<em>block group</em>) de California en 1990: un conjunto de manzanas, no una vivienda. Para cada área conocemos el <strong>valor mediano de la vivienda</strong> y ocho características (ingreso, edad de las viviendas, habitaciones, población, ubicación).</p>
+      <p>Tres modelos intentan adivinar ese valor: una regresión lineal (<strong>MCO</strong>) y dos modelos de aprendizaje automático (<strong>Random Forest</strong> y <strong>Gradient Boosting</strong>). Cada predicción se hizo con un modelo que <strong>no vio esa área</strong> durante el entrenamiento.</p>
+      <p>La pregunta es <strong>cómo se escondieron las áreas</strong>. En la <strong>validación aleatoria</strong>, las áreas evaluadas pueden tener vecinas casi idénticas en el entrenamiento. En la <strong>validación espacial</strong> se esconden bloques geográficos completos y, además, se retiran del entrenamiento las áreas a menos de 10 km. Si un modelo predice bien solo porque “copia” a sus vecinas, su error crece al pasar a la validación espacial.</p>
+      <p><strong>Error</strong> = valor predicho − valor observado. Positivo: el modelo sobreestima. Negativo: subestima.</p>
+    </div>
+  </details>
+</section>
+
+<aside class="limites" aria-label="Límites de interpretación">
+  <span>California, 1990</span><span>Medianas por área censal</span><span>Objetivo limitado en 500.001 USD</span><span>No valora viviendas individuales</span><span>No estima precios actuales</span><span>Predicciones fuera de muestra</span><span>Sin superioridad estadística universal de ningún modelo</span>
+</aside>
+
+<div class="filtros" id="filtros">
+  <label>Diseño
+    <select id="f-diseno"><option value="espacial_5f">Validación espacial</option><option value="aleatorio_5f">Validación aleatoria</option></select></label>
+  <label>Modelo A
+    <select id="f-modeloA"><option value="mco">MCO</option><option value="rf" selected>Random Forest</option><option value="gb">Gradient Boosting</option></select></label>
+  <label>Modelo B
+    <select id="f-modeloB"><option value="mco">MCO</option><option value="rf">Random Forest</option><option value="gb" selected>Gradient Boosting</option></select></label>
+  <label>Observado desde (mil USD)
+    <input id="f-min" type="number" min="0" max="501" step="any" value="0" inputmode="decimal"></label>
+  <label>hasta, sin incluir (mil USD)
+    <input id="f-max" type="number" min="0" max="501" step="any" value="501" inputmode="decimal"></label>
+  <label>Nivel de error (modelo A)
+    <select id="f-error"></select></label>
+  <span id="f-celda" class="chip" hidden></span>
+  <div class="filtros-acciones">
+    <button id="f-reset" type="button" class="boton-sec">Restablecer filtros</button>
+    <button id="f-descarga" type="button" class="boton-sec">Descargar métricas (CSV)</button>
+  </div>
+</div>
+
+<main>
+  <!-- A. Explorador -->
+  <section class="vista" id="vista-explorador" role="tabpanel">
+    <div class="vista-cabecera">
+      <h2>Explorador del valor y del error</h2>
+      <div class="controles">
+        <div class="segmentado" id="x-variable" role="group" aria-label="Variable">
+          <button data-v="obs" aria-pressed="true">Observado</button><button data-v="pred" aria-pressed="false">Predicho</button><button data-v="abs" aria-pressed="false">Error absoluto</button><button data-v="signo" aria-pressed="false">Error con signo</button>
+        </div>
+        <div class="segmentado" id="x-repr" role="group" aria-label="Representación">
+          <button data-v="puntos" aria-pressed="true">Áreas</button><button data-v="celdas" aria-pressed="false">Celdas 0,5°</button>
+        </div>
+        <label class="check"><input type="checkbox" id="x-comparar"> Comparar con modelo B</label>
+      </div>
+    </div>
+    <div class="explorador">
+      <div class="mapas" id="x-mapas">
+        <figure class="mapa-caja"><figcaption id="x-titulo-a"></figcaption><div class="mapa" id="x-mapa-a"></div></figure>
+        <figure class="mapa-caja" id="x-caja-b" hidden><figcaption id="x-titulo-b"></figcaption><div class="mapa" id="x-mapa-b"></div></figure>
+      </div>
+      <div class="panel">
+        <div class="leyenda" id="x-leyenda"></div>
+        <div id="x-kpis"></div>
+        <div class="ficha" id="x-ficha"><p class="tenue">Pase el cursor sobre un área para ver sus valores; haga clic para fijar su ficha con los tres modelos y ambos diseños.</p></div>
+      </div>
+    </div>
+    <p class="nota" id="x-nota"></p>
+  </section>
+
+  <!-- B. Desempeño de modelos -->
+  <section class="vista" id="vista-laboratorio" role="tabpanel" hidden>
+    <div class="vista-cabecera"><h2>Desempeño de modelos</h2>
+      <p class="tenue">Métricas calculadas sobre las áreas seleccionadas (rango observado y celda). El nivel de error no se aplica aquí porque depende de un solo modelo.</p></div>
+    <div id="l-aviso"></div>
+    <div class="tabla-envoltura"><table class="tabla" id="l-tabla"></table></div>
+    <div class="rejilla-graficos">
+      <figure class="grafico-caja"><figcaption>RMSE y MAE por modelo y diseño</figcaption><div class="grafico" id="l-barras"></div></figure>
+      <figure class="grafico-caja"><figcaption>Cambio del RMSE al pasar de validación aleatoria a espacial</figcaption><div class="grafico" id="l-pendiente"></div></figure>
+      <figure class="grafico-caja"><figcaption id="l-titulo-disp">Observado frente a predicho</figcaption><div class="grafico" id="l-dispersion"></div></figure>
+      <figure class="grafico-caja"><figcaption id="l-titulo-ecdf">Distribución acumulada del error absoluto</figcaption><div class="grafico" id="l-ecdf"></div></figure>
+      <figure class="grafico-caja ancho"><figcaption>Importancia de las variables (split original 80/20; información predictiva, no efectos causales)</figcaption>
+        <div class="segmentado pequeno" id="l-imp-tipo"><button data-v="perm" aria-pressed="true">Permutación: aumento del RMSE</button><button data-v="imp" aria-pressed="false">Impureza</button></div>
+        <div class="grafico" id="l-importancia"></div></figure>
+    </div>
+  </section>
+
+  <!-- C. Validación espacial -->
+  <section class="vista" id="vista-validacion" role="tabpanel" hidden>
+    <div class="vista-cabecera"><h2>Validación espacial frente a validación aleatoria</h2>
+      <div class="controles"><div class="segmentado" id="v-fold" role="group" aria-label="Fold">
+        <button data-v="todos" aria-pressed="true">Todos los folds</button><button data-v="1" aria-pressed="false">Fold 1</button><button data-v="2" aria-pressed="false">Fold 2</button><button data-v="3" aria-pressed="false">Fold 3</button><button data-v="4" aria-pressed="false">Fold 4</button><button data-v="5" aria-pressed="false">Fold 5</button></div></div></div>
+    <div class="explica">
+      <p><strong>Por qué importa.</strong> Áreas cercanas se parecen: comparten mercado, clima y vecindario. Si al evaluar un área su vecina de enfrente estuvo en el entrenamiento, el modelo puede acertar “recordando” la zona en lugar de generalizar. La validación aleatoria permite esa cercanía; la espacial la impide con bloques de 0,5° y un margen de 10 km. Por eso la aleatoria puede dar una impresión demasiado favorable del desempeño en regiones nuevas.</p>
+      <p><strong>Cautela.</strong> Los dos diseños no solo difieren en cercanía: el diseño espacial entrena con menos áreas (13.144 a 15.568 frente a 16.512) y con otra composición regional. La comparación es descriptiva.</p>
+    </div>
+    <div class="mapas dos">
+      <figure class="mapa-caja"><figcaption id="v-titulo-a">Validación aleatoria</figcaption><div class="mapa" id="v-mapa-a"></div></figure>
+      <figure class="mapa-caja"><figcaption id="v-titulo-e">Validación espacial</figcaption><div class="mapa" id="v-mapa-e"></div></figure>
+    </div>
+    <div class="leyenda horizontal" id="v-leyenda"></div>
+    <div class="rejilla-graficos">
+      <div class="tabla-envoltura"><table class="tabla" id="v-tabla"></table></div>
+      <figure class="grafico-caja ancho"><figcaption>RMSE por fold (cada punto es un fold; mismo modelo, dos diseños)</figcaption><div class="grafico" id="v-folds"></div></figure>
+    </div>
+    <p class="nota">Asignación reconstruida desde <code>outputs/asignacion_folds.csv</code> y verificada con la regla original (distancia haversine &lt; 10 km a alguna área de prueba) y con <code>outputs/tamanos_entrenamiento.csv</code>. Las celdas de 0,5° son una agregación analítica, no límites administrativos.</p>
+  </section>
+
+  <!-- D. Riesgo y error -->
+  <section class="vista" id="vista-riesgo" role="tabpanel" hidden>
+    <div class="vista-cabecera"><h2>Riesgo predictivo y análisis del error</h2>
+      <div class="controles"><div class="segmentado" id="r-modo" role="group" aria-label="Mapa">
+        <button data-v="signo" aria-pressed="true">Sobre y subestimación</button><button data-v="dif" aria-pressed="false">Random Forest − Gradient Boosting</button><button data-v="mejor" aria-pressed="false">Menor error observado</button></div></div></div>
+    <div class="explorador">
+      <div class="mapas"><figure class="mapa-caja"><figcaption id="r-titulo"></figcaption><div class="mapa" id="r-mapa"></div></figure></div>
+      <div class="panel">
+        <div class="leyenda" id="r-leyenda"></div>
+        <div id="r-resumen"></div>
+        <div id="r-celda" class="ficha"><p class="tenue">Haga clic en un área (modo sobre y subestimación) o en una celda (modos por celda) para comparar los tres modelos en esa zona.</p></div>
+      </div>
+    </div>
+    <div class="rejilla-graficos">
+      <figure class="grafico-caja"><figcaption id="r-titulo-seg">Error por banda de valor observado</figcaption><div class="grafico" id="r-segmentos"></div></figure>
+      <figure class="grafico-caja"><figcaption id="r-titulo-cajas">Error absoluto por fold</figcaption><div class="grafico" id="r-cajas"></div></figure>
+    </div>
+    <p class="nota">El “menor error observado” describe el pasado en estas áreas; no recomienda un modelo para regiones nuevas. Se exige un mínimo de 20 áreas por celda; con menos, la celda se muestra en blanco con borde gris.</p>
+  </section>
+</main>
+
+<footer class="pie">
+  <p><strong>Fuente de datos:</strong> California Housing (Pace y Barry, 1997), derivada del censo de EE. UU. de 1990 y distribuida por StatLib y scikit-learn. Predicciones fuera de muestra generadas en el repositorio; el tablero no reentrena modelos. Valores en USD nominales de 1990 (unidad original × 100.000).</p>
+  <p><strong>Mapa base:</strong> teselas de OpenStreetMap (© colaboradores de OpenStreetMap, ODbL), sin claves privadas. Librerías: Leaflet (BSD-2-Clause) y Apache ECharts (Apache-2.0).</p>
+  <p>Trabajo original de Andrés Gualdrón, David Bonilla y Luisa Perdomo. <a href="https://github.com/bonilladavid5d-netizen/california-housing-spatial-validation">Código, protocolo y limitaciones</a>.</p>
+</footer>
+
+<div id="cargando" class="cargando" role="status">Cargando 20.640 áreas censales…</div>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/echarts/echarts.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

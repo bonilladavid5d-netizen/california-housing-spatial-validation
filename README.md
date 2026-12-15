@@ -2,6 +2,10 @@
 
 **Andrés Gualdrón · David Bonilla · Luisa Perdomo**
 
+### [Explorar dashboard interactivo →](https://bonilladavid5d-netizen.github.io/california-housing-spatial-validation/)
+
+[![Dashboard: mapa del error con signo de Random Forest en validación espacial](dashboard/assets/captura_explorador.png)](https://bonilladavid5d-netizen.github.io/california-housing-spatial-validation/)
+
 - **Pregunta.** ¿Cuánto mejora la predicción del valor mediano de la vivienda con modelos no lineales y qué desempeño conservan cuando se evita entrenar con áreas cercanas a las evaluadas?
 - **Hallazgo.** Frente a MCO, la reducción del RMSE pasa del 31 % al 11 % en Random Forest y del 29 % al 15 % en Gradient Boosting al cambiar de una validación aleatoria a una espacial con margen de 10 km. El modelo con menor RMSE observado cambia de Random Forest a Gradient Boosting.
 - **Límite de uso.** Son medianas por área censal (*block group*) de California en 1990, con el objetivo limitado en 500.001 USD. No sirven para valorar viviendas concretas ni para estimar precios actuales.
@@ -57,6 +61,14 @@
 ### Asociaciones, no efectos causales
 
 Con MCO estimado en el entrenamiento del split original, 10.000 USD más de ingreso mediano se asocian con unos 44.000 USD más de valor mediano, manteniendo constantes las demás variables incluidas (`outputs/coeficientes_mco.csv`). Los errores estándar de esa tabla son HC3: corrigen la heterocedasticidad, pero no la dependencia espacial entre áreas, así que sus intervalos y p-valores no son inferencia ajustada espacialmente. Los signos opuestos de habitaciones y dormitorios reflejan su colinealidad. Las importancias de los árboles miden información predictiva, no efectos.
+
+## Dashboard interactivo
+
+[**California Housing | Inteligencia espacial y riesgo predictivo**](https://bonilladavid5d-netizen.github.io/california-housing-spatial-validation/) permite explorar las 20.640 áreas en el mapa, comparar los tres modelos bajo ambos diseños, ver qué áreas entrenan, evalúan o quedan excluidas por el margen de 10 km en cada fold, y localizar dónde se concentra el error. Funciona en el navegador, sin servidor ni instalación, y no reentrena modelos: usa las predicciones fuera de muestra de `outputs/`, validadas antes de cada publicación. Arquitectura, pruebas y actualización: [`dashboard/README.md`](dashboard/README.md).
+
+| Desempeño de modelos | Validación espacial | Riesgo y error |
+|---|---|---|
+| ![Tabla y gráficos de desempeño](dashboard/assets/captura_desempeno.png) | ![Folds aleatorio y espacial, fold 3](dashboard/assets/captura_validacion.png) | ![Modelo con menor error observado por celda](dashboard/assets/captura_riesgo.png) |
 
 ## Datos y métodos
 

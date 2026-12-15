@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pruebas del dashboard</title>
+<style>body{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;margin:24px;color:#0c1b2a;background:#f6f7f6}li{margin:3px 0;font-size:14px}.ok{color:#1f6f78}.fallo{color:#b9612f;font-weight:600}#resumen{font-weight:600;font-size:16px}</style></head>
+<body>
+<h1>Pruebas automáticas del dashboard</h1>
+<p id="resumen">Ejecutando…</p>
+<ul id="lista"></ul>
+<script type="module">
+import { ejecutar } from "./suite.mjs";
+const [D, F] = await Promise.all([fetch("../data/dashboard_data.json").then((r) => r.json()), fetch("./fixtures.json").then((r) => r.json())]);
+const res = ejecutar(D, F);
+document.getElementById("lista").innerHTML = res.map((r) => `<li class="${r.ok ? "ok" : "fallo"}">${r.ok ? "PASS" : "FAIL"} · ${r.nombre}${r.ok ? "" : " — " + r.error}</li>`).join("");
+const fallos = res.filter((r) => !r.ok).length;
+document.getElementById("resumen").textContent = `${res.length - fallos} PASS, ${fallos} FAIL`;
+window.__pruebas = { total: res.length, fallos, res };
+</script>
+</body></html>

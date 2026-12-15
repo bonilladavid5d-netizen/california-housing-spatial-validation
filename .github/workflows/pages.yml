@@ -1,0 +1,51 @@
+name: Dashboard en GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["dashboard/**", "outputs/**", "data/**", "config.json", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Dependencias del proyecto
+        run: pip install -r requirements.txt
+      - name: Datos del dashboard al día con outputs/ (sin reentrenar)
+        run: python dashboard/build/build_data.py --check
+      - name: Pruebas de datos (Python)
+        run: python -m unittest discover -s dashboard/tests -p 'test_*.py' -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Pruebas de lógica del dashboard (JavaScript)
+        run: node dashboard/tests/run_node.mjs
+
+  desplegar:
+    needs: pruebas
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dashboard
+      - id: despliegue
+        uses: actions/deploy-pages@v4

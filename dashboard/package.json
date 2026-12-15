@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Indica a node que los módulos de dashboard/ son ES modules (pruebas en CI). No hay dependencias npm.",
+  "type": "module"
+}
